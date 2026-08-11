@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Send, Bot, User, X } from 'lucide-react';
 import { chatWithDocument, type Message } from '../services/ai';
+import { searchRelevantChunks } from '../services/retrieval';
+import { buildRAGPrompt } from '../services/promptBuilder';
 import type { Document } from '../db/database';
 
 interface ChatInterfaceProps {
@@ -22,7 +24,17 @@ export const ChatInterface = ({ document, onClose }: ChatInterfaceProps) => {
     setIsLoading(true);
 
     try {
-      const answer = await chatWithDocument(document.content, input, messages);
+      if (!document.id) throw new Error("Document ID missing");
+      
+      const relevantChunks = await searchRelevantChunks(input, document.id);
+      
+      const finalPrompt = buildRAGPrompt(input, relevantChunks);
+
+      console.log("--- RAG CONTEXT SENT TO AI ---");
+      console.log(finalPrompt);
+      console.log("------------------------------");
+
+      const answer = await chatWithDocument("", finalPrompt, messages);
       
       const aiMsg = { role: 'assistant' as const, content: answer };
       setMessages(prev => [...prev, aiMsg]);

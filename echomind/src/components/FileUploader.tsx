@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Upload, Loader2 } from 'lucide-react';
 import { db } from '../db/database';
 import { extractTextFromPDF } from '../utils/pdfProcessor';
+import { createChunks } from '../utils/chunker';
 
 export const FileUploader = () => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -15,17 +16,20 @@ export const FileUploader = () => {
 
     try {
       setIsProcessing(true);
+      
       const extractedText = await extractTextFromPDF(file);
 
-      await db.documents.add({
+      const docId = await db.documents.add({
         title: file.name,
-        content: extractedText,
         category: 'Uncategorized',
         createdAt: Date.now(),
       });
 
-      //console.log("Document indexed successfully!");
-      //console.log("extractedText:", extractedText);
+      const chunks = createChunks(extractedText, docId as number);
+
+      await db.chunks.bulkAdd(chunks);
+
+      console.log(`Success! Indexed ${chunks.length} chunks for ${file.name}`);
 
     } catch (error) {
       console.error("Extraction failed:", error);
@@ -51,7 +55,7 @@ export const FileUploader = () => {
         {isProcessing ? (
           <>
             <Loader2 className="text-blue-400 animate-spin" size={32} />
-            <span className="text-slate-300 font-medium">Extracting knowledge...</span>
+            <span className="text-slate-300 font-medium">Indexing knowledge...</span>
           </>
         ) : (
           <>
